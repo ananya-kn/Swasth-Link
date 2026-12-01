@@ -1,0 +1,101 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SwasthLink | PHC dashboard</title><link rel="icon" href="logo.svg"><link rel="stylesheet" href="css/app.css">
+<style>
+body{height:100vh;display:flex;flex-direction:column;overflow:hidden}
+.bar{background:#fff;border-bottom:1px solid var(--line);padding:0 20px;height:58px;display:flex;align-items:center;gap:16px;flex:none}
+.bar .lg{display:flex;align-items:center;gap:9px;font:600 18px var(--head);color:var(--brand)}.bar .lg img{width:30px}
+.bar .phc{padding-left:16px;border-left:1px solid var(--line);color:var(--ink2);font-weight:600}
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;padding:14px 20px 0;flex:none}
+.grid{flex:1;min-height:0;display:grid;grid-template-columns:340px minmax(0,1fr) 330px;gap:14px;padding:14px 20px 18px}
+.panel{background:#fff;border:1px solid var(--line);border-radius:var(--r);display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.ph{padding:12px 14px;border-bottom:1px solid var(--line2);flex:none}.pb{overflow:auto;padding:12px 14px;flex:1;min-height:0}
+.qi{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-left:4px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;cursor:pointer}
+.qi:hover{background:#FAFBFD}.qi.sel{background:#EEF3FD;border-color:#9DB4E8}.qi.URGENT{border-left-color:var(--urgent)}.qi.MONITOR{border-left-color:#D97706}.qi.ROUTINE{border-left-color:#22A55A}.qi.RETAKE{border-left-color:#94A3B8}
+.qi .t{display:flex;align-items:center;gap:8px}.qi .s{font-size:12.5px;color:var(--muted);margin-top:4px}.wait{color:var(--urgent);font-weight:700}
+.vt{border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}.vt b{display:block;font:600 30px/1.1 var(--head)}.vt span{font-size:12px;color:var(--muted)}.vt .p{font-size:11px;font-weight:700;margin-top:2px;color:var(--muted)}
+.p0 b{color:var(--ink)}.p1 b{color:#B45309}.p2 b{color:#C2410C}.p3 b{color:var(--urgent)}.p3{border-color:#F3B9B9;background:#FFF6F6}
+.rs{list-style:none;padding:0;margin:8px 0 0}.rs li{padding:6px 10px;border-left:3px solid var(--urgent);background:#FFF6F6;border-radius:0 8px 8px 0;margin-bottom:6px;font-size:14px}.rs li.n{border-color:#22A55A;background:#F2FAF4}
+.tl{list-style:none;margin:10px 0 0;padding:0 0 0 4px}.tl li{position:relative;padding:0 0 12px 22px;font-size:13.5px}.tl li:before{content:"";position:absolute;left:3px;top:5px;width:9px;height:9px;border-radius:50%;background:#B8C4D8}.tl li:after{content:"";position:absolute;left:7px;top:15px;bottom:-3px;width:1.5px;background:#E2E8F0}.tl li:last-child:after{display:none}
+.tl li.ok:before{background:#15803D}.tl li.bad:before{background:var(--urgent)}.tl time{color:var(--muted);font-size:12px;margin-left:6px}
+.sidetabs{display:flex;border-bottom:1px solid var(--line2);flex:none}.sidetabs button{flex:1;background:none;border:0;padding:12px 6px;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;font-size:13.5px}.sidetabs button.on{color:var(--brand);border-color:var(--brand)}
+.badge{background:var(--urgent);color:#fff;border-radius:99px;font-size:11px;padding:1px 7px;margin-left:5px}
+.al{padding:9px 0;border-bottom:1px solid var(--line2);cursor:pointer;font-size:13px}.al:last-child{border:0}.al .h{display:flex;gap:6px;align-items:center;margin-bottom:2px}
+.chips{display:flex;gap:6px;margin:8px 0;overflow-x:auto;padding-bottom:2px}.chips .chip{white-space:nowrap}.rf{border-top:1px solid var(--line);padding:12px 14px;background:#FBFCFE;flex:none}.rf h4{margin:0}#toasts{left:auto;right:20px;bottom:20px;transform:none;width:340px}.mini{display:flex;gap:6px;margin:8px 0}.mini button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:5px 11px;font-size:12.5px;font-weight:600;color:var(--ink2);cursor:pointer}.mini button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.live{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)}
+@media(max-width:1180px){body{height:auto;overflow:auto}.grid{grid-template-columns:320px minmax(0,1fr);height:auto}.grid .panel{max-height:80vh}.grid .side{grid-column:1/-1;max-height:none}.kpis{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:820px){.grid{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,1fr)}}
+</style></head><body>
+<div id="demo" class="demo-ribbon hide">DEMO DATA is present: cases tagged DEMO are rehearsal records, not real patients.</div>
+<header class="bar"><div class="lg"><img src="logo.svg" alt="">SwasthLink</div><div class="phc" id="phc"></div><div class="sp"></div>
+<div class="live" id="live"><span class="dot"></span><span>Connecting</span></div><button class="btn ghost sm" id="snd" title="Play a sound for new urgent cases"></button>
+<a class="btn ghost sm hide" id="adm" href="/admin.html">Admin</a><div class="row" style="gap:8px"><span class="avatar" id="av"></span><div style="line-height:1.2"><div class="b sm" id="un"></div><div class="xs muted" id="ur"></div></div></div><button class="btn sec sm" id="out">Sign out</button></header>
+<section class="kpis" id="kpis"></section>
+<main class="grid"><section class="panel"><div class="ph"><div class="seg" id="flt"><button data-f="action" class="on">Needs action</button><button data-f="all">All cases</button></div><input id="q" placeholder="Search patient code, ASHA, village" style="margin-top:10px;min-height:38px"></div><div class="pb" id="list"></div></section>
+<section class="panel"><div class="pb" id="detail"></div><div class="rf" id="respond"></div></section>
+<section class="panel side"><div class="sidetabs" id="stabs"></div><div class="pb" id="side"></div></section></main>
+<script src="js/core.js"></script><script src="triage.js"></script>
+<script>
+const $=id=>document.getElementById(id),esc=SL.esc,user=SL.guard(['doctor','admin']);
+const S={cases:[],pts:{},stats:{},alerts:[],team:[],sel:(location.hash||'').slice(1)||null,filter:'action',q:'',side:'alerts',m:0,sound:false};
+const STAGE=['PHC doctor + ANM','Medical officer','ASHA prompted to call 108'];
+const wait=c=>{const s=Math.max(0,Math.floor((Date.now()-Date.parse(c.received_at))/1000));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+const needs=c=>!c.acked_at&&(c.level==='URGENT'||c.level==='MONITOR');
+/* ---------- load ---------- */
+async function loadAll(){const[c,p,st,al,tm]=await Promise.all([SL.api('/api/cases'),SL.api('/api/patients'),SL.api('/api/stats'),SL.api('/api/alerts'),SL.api('/api/users?status=all')]);
+ S.cases=c;S.pts=Object.fromEntries(p.map(x=>[x.patient_ref,x]));S.stats=st;S.alerts=al;S.team=tm;$('demo').classList.toggle('hide',!c.some(x=>x.demo));
+ if(!S.sel||!S.cases.find(x=>x.case_id===S.sel)){const f=S.cases.filter(needs)[0]||S.cases[0];S.sel=f&&f.case_id}draw()}
+async function refreshStats(){S.stats=await SL.api('/api/stats');kpis();side()}
+/* ---------- render ---------- */
+function draw(){kpis();list();detail();stabs();side()}
+function kpis(){const s=S.stats,K=[['Urgent, no reply',s.urgent_waiting,s.urgent_waiting>0,'alert'],['Cases, last 24 h',s.cases_24h,0],['Seen by doctor, 24 h',s.seen_24h,0],['Avg response, 7 days',s.avg_ack_min_7d==null?'-':s.avg_ack_min_7d+' min',0],['Waiting for approval',s.pending_approvals,0]];
+ $('kpis').innerHTML=K.map(([l,v,a],i)=>`<div class="kpi ${a?'alert':''}" ${i===4?'data-go="team" style="cursor:pointer"':''}><b class="num">${v}</b><span>${l}</span></div>`).join('');
+ const g=$('kpis').querySelector('[data-go]');if(g)g.onclick=()=>{S.side='team';stabs();side()};document.title=(s.urgent_waiting?`(${s.urgent_waiting}) `:'')+'SwasthLink | PHC dashboard'}
+function list(){const q=S.q.toLowerCase(),L=S.cases.filter(c=>(S.filter==='all'||needs(c))&&(!q||[c.patient_ref,c.worker_name,(S.pts[c.patient_ref]||{}).village].some(x=>x&&String(x).toLowerCase().includes(q)))).sort((a,b)=>SL.RANK[a.level]-SL.RANK[b.level]||b.received_at.localeCompare(a.received_at));
+ $('list').innerHTML=L.map(c=>`<button class="qi ${c.level} ${c.case_id===S.sel?'sel':''}" data-id="${esc(c.case_id)}"><div class="t"><span class="pill ${c.level}">${c.level}</span><b class="num">${esc(c.patient_ref||c.case_id)}</b>${c.demo?'<span class="pill demo">demo</span>':''}<span class="sp"></span>${c.acked_at?SL.icon('check',16):''}</div>
+ <div class="s num">${c.vitals.spo2??'-'}% | ${c.vitals.pulse??'-'} bpm | ${c.vitals.temp_c??'-'} C</div><div class="s">${esc(c.worker_name||'ASHA')} | ${SL.ago(c.received_at)}${c.level==='URGENT'&&!c.acked_at?` | <span class="wait num" data-wait="${c.received_at}">waiting ${wait(c)}</span>`:''}</div></button>`).join('')||`<div class="empty">${SL.icon('check')}<div>${S.filter==='action'?'Nothing needs action right now.':'No cases yet.'}</div></div>`;
+ $('list').querySelectorAll('.qi').forEach(e=>e.onclick=()=>{S.sel=e.dataset.id;history.replaceState(null,'','#'+S.sel);list();detail()})}
+function tile(k,label,v,fn,unit){const p=v==null?null:SwasthTriage.pts[fn](v);return`<div class="vt p${p==null?0:p}"><b class="num">${v==null?'-':v}</b><span>${label}</span><div class="p">${p==null?'no reading':p===0?'normal':p+' pt'+(p>1?'s':'')}</div></div>`}
+function events(c){const E=[],w=c.worker_name||'ASHA';E.push([c.captured_at,`Reading taken by ${esc(w)}`,'']);E.push([c.received_at,'Reached the PHC',''])
+ S.alerts.filter(a=>a.case_id===c.case_id).forEach(a=>E.push([a.at,`Alert: ${esc(STAGE[a.stage]||a.to)}`,a.stage>0?'bad':'']));
+ if(c.acked_at)E.push([c.acked_at,`Acknowledged by ${esc(c.acked_by||'doctor')} after ${Math.max(1,Math.round((Date.parse(c.acked_at)-Date.parse(c.received_at))/60000))} min`,'ok']);
+ if(c.advice)E.push([c.advice.at,'Advice sent to the ASHA','ok']);if(c.ambulance)E.push([c.ambulance.at,`Ambulance arranged by ${esc(c.ambulance.by)}`,'ok']);
+ return E.sort((a,b)=>a[0].localeCompare(b[0])).map(([t,x,k])=>`<li class="${k}">${x}<time>${SL.dt(t)}</time></li>`).join('')}
+function detail(){const c=S.cases.find(x=>x.case_id===S.sel);if(!c){$('detail').innerHTML=`<div class="empty">${SL.icon('list')}<div>Select a case</div></div>`;$('respond').innerHTML='';return}
+ const pt=S.pts[c.patient_ref]||{},v=c.vitals,rs=(c.triage&&c.triage.reasons)||[];
+ $('detail').innerHTML=`<div class="row wrap" style="margin-bottom:4px"><h1 class="num">${esc(c.patient_ref||c.case_id)}</h1><span class="pill ${c.level}">${c.level}</span>${c.demo?'<span class="pill demo">demo</span>':''}<span class="sp"></span>${c.level==='URGENT'&&!c.acked_at?`<span class="wait num" data-wait="${c.received_at}">waiting ${wait(c)}</span>`:''}</div>
+ <div class="sm muted">${c.age_group==='child'?'Child':'Adult'}${pt.sex?' | '+({f:'Female',m:'Male',o:'Other'}[pt.sex])||'':''}${pt.village?' | '+esc(pt.village):''} | ASHA ${esc(c.worker_name||'-')} | ${SL.dt(c.captured_at)}${c.location?` | <a target="_blank" rel="noopener" href="https://maps.google.com/?q=${c.location.lat},${c.location.lng}">${SL.icon('pin',14)} map</a>`:''}</div>
+ <div class="row" style="gap:12px;margin:14px 0"><div class="sp vt-wrap" style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">${tile('spo2','SpO2 %',v.spo2,'spo2')}${tile('pulse','Pulse /min',v.pulse,'pulse')}${tile('temp','Temperature C',v.temp_c,'temp')}</div></div>
+ <div class="row"><h4 class="sp">Why flagged</h4><span class="pill gray">Score ${c.triage?c.triage.score:'-'}</span></div><ul class="rs">${rs.map(r=>`<li>${esc(r)}</li>`).join('')||'<li class="n">No abnormal reading</li>'}</ul>
+ <div class="divider"></div><div class="row"><h4 class="sp">Trend</h4></div><div class="mini" id="mt">${SL.METRICS.map((m,i)=>`<button data-i="${i}" class="${S.m===i?'on':''}">${m.label}</button>`).join('')}</div><div id="ch"><div class="skel" style="height:150px"></div></div>
+ <div class="divider"></div><h4>Timeline</h4><ul class="tl">${events(c)}</ul>`;
+ $('respond').innerHTML=`<h4>Respond</h4><div class="chips">${['Bring the patient to the PHC today.','Keep upright, avoid exertion, recheck in 2 hours.','Ambulance arranged. Stay with the patient.','Continue routine follow-up.'].map(x=>`<button class="chip" data-adv="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+ <textarea id="adv" rows="2" style="min-height:58px" placeholder="Advice to the ASHA worker">${c.advice?esc(c.advice.text):''}</textarea>
+ <div class="row wrap" style="margin-top:10px"><button class="btn green" id="ack" ${c.acked_at?'disabled':''}>${SL.icon('check',18)} ${c.acked_at?'Acknowledged':'Acknowledge'}</button><button class="btn" id="snd2">Send advice</button><button class="btn red" id="amb" ${c.ambulance?'disabled':''}>${c.ambulance?'Ambulance requested':'Arrange ambulance'}</button></div>`;
+ const post=async(p,b)=>{try{const u=await SL.api(`/api/cases/${encodeURIComponent(c.case_id)}/${p}`,{body:b||{}});Object.assign(c,u);draw();refreshStats();SL.toast('Done','ok')}catch(e){SL.toast(e.message,'err')}};
+ $('ack').onclick=()=>post('ack');$('snd2').onclick=()=>{if(!$('adv').value.trim())return SL.toast('Write the advice first','err');post('advice',{text:$('adv').value})};$('amb').onclick=()=>{if(confirm('Arrange an ambulance for '+(c.patient_ref||c.case_id)+'?'))post('ambulance')};
+ document.querySelectorAll('[data-adv]').forEach(b=>b.onclick=()=>{$('adv').value=b.dataset.adv});
+ const drawCh=pts=>{const M=SL.METRICS[S.m];SL.chart($('ch'),pts.map(p=>({at:p.at,v:p[M.k],level:p.level})),M)};
+ if(c.patient_ref)SL.api('/api/patients/'+encodeURIComponent(c.patient_ref)+'/trend').then(tr=>{if(S.sel!==c.case_id)return;S.tr=tr;drawCh(tr);$('mt').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.m=+b.dataset.i;$('mt').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));drawCh(S.tr)})}).catch(()=>{});else $('ch').innerHTML='<div class="empty xs">No patient code on this case</div>'}
+function stabs(){const pend=S.team.filter(u=>u.status==='pending').length;$('stabs').innerHTML=[['alerts','Alerts'],['team','Team'+(pend?`<span class="badge">${pend}</span>`:'')],['patients','Patients']].map(([k,l])=>`<button data-s="${k}" class="${S.side===k?'on':''}">${l}</button>`).join('');$('stabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.side=b.dataset.s;stabs();side()})}
+function side(){const el=$('side');
+ if(S.side==='alerts')el.innerHTML=S.alerts.slice().reverse().slice(0,40).map(a=>`<div class="al" data-id="${esc(a.case_id)}"><div class="h"><span class="pill ${a.stage>0?'URGENT':'gray'}">${a.stage>0?'Escalated':'Alert'}</span><b class="num">${esc(a.case_id)}</b></div><div class="muted">${esc(STAGE[a.stage]||a.to)} | ${SL.ago(a.at)}</div></div>`).join('')||`<div class="empty">${SL.icon('bell')}<div>No alerts yet</div></div>`;
+ if(S.side==='team'){const pend=S.team.filter(u=>u.status==='pending'),act=S.team.filter(u=>u.status==='active'),cnt=r=>S.cases.filter(c=>c.worker_id===r).length;
+  el.innerHTML=(pend.length?`<h4>Waiting for approval</h4>`+pend.map(u=>`<div class="card flat" style="margin:8px 0;padding:12px"><div class="b">${esc(u.name)}</div><div class="sm muted">${u.role==='asha'?'ASHA':'Doctor'} | ${esc(u.phone)}${u.reg_no?' | '+esc(u.reg_no):''}</div><div class="row" style="margin-top:8px"><button class="btn green sm" data-ap="${u.id}" data-v="active">Approve</button><button class="btn sec sm" data-ap="${u.id}" data-v="rejected">Reject</button></div></div>`).join(''):`<p class="sm muted" style="margin:0 0 6px">No accounts waiting.</p>`)+`<h4 style="margin-top:16px">ASHA team</h4>`+(act.map(u=>`<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line2)"><span class="avatar">${SL.init(u.name)}</span><div class="sp"><div class="b sm">${esc(u.name)}</div><div class="xs muted">${esc(u.phone)}</div></div><span class="pill gray">${u.role==='asha'?cnt(u.id)+' cases':'doctor'}</span></div>`).join('')||'<p class="sm muted">No active accounts.</p>');
+  el.querySelectorAll('[data-ap]').forEach(b=>b.onclick=async()=>{try{await SL.api(`/api/users/${b.dataset.ap}/status`,{body:{status:b.dataset.v}});S.team=await SL.api('/api/users?status=all');await refreshStats();stabs();side();SL.toast(b.dataset.v==='active'?'Account approved':'Account rejected','ok')}catch(e){SL.toast(e.message,'err')}})}
+ if(S.side==='patients'){const L=Object.values(S.pts).map(p=>({p,l:S.cases.filter(c=>c.patient_ref===p.patient_ref).sort((a,b)=>b.captured_at.localeCompare(a.captured_at))[0]}));
+  el.innerHTML=L.map(({p,l})=>`<div class="al" data-id="${l?esc(l.case_id):''}"><div class="h"><b class="num">${esc(p.patient_ref)}</b>${l?`<span class="pill ${l.level}">${l.level}</span>`:''}</div><div class="muted">${p.age_group==='child'?'Child':'Adult'}${p.village?' | '+esc(p.village):''}${l?' | '+SL.ago(l.captured_at):''}</div></div>`).join('')||'<div class="empty">No patients</div>'}
+ el.querySelectorAll('.al[data-id]').forEach(e=>e.onclick=()=>{if(!e.dataset.id)return;S.sel=e.dataset.id;history.replaceState(null,'','#'+S.sel);list();detail()})}
+/* ---------- live ---------- */
+function upsert(c){const i=S.cases.findIndex(x=>x.case_id===c.case_id);if(i<0)S.cases.unshift(c);else S.cases[i]={...S.cases[i],...c}}
+SL.stream((k,d)=>{
+ if(k==='open'||k==='error'){$('live').innerHTML=`<span class="dot ${k==='open'?'on':'off'}"></span><span>${k==='open'?'Live':'Reconnecting'}</span>`;return}
+ if(k==='case'){const isNew=!S.cases.find(x=>x.case_id===d.case_id);if(isNew&&d.worker_id){SL.api('/api/users?status=all').then(t=>{S.team=t;const w=t.find(u=>u.id===d.worker_id);if(w){const c=S.cases.find(x=>x.case_id===d.case_id);if(c)c.worker_name=w.name;list();detail()}}).catch(()=>{})}
+  upsert(d);if(isNew&&d.level==='URGENT'){SL.toast(`URGENT: ${d.patient_ref||d.case_id} | SpO2 ${d.vitals.spo2??'-'}% HR ${d.vitals.pulse??'-'}`,'err');if(S.sound)SL.beep();S.sel=d.case_id}list();detail();refreshStats()}
+ if(k==='alert'){S.alerts.push(d);if(d.stage>0){SL.toast(`Escalated: ${d.case_id} still unacknowledged`,'err');if(S.sound)SL.beep()}side();detail()}});
+$('flt').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.filter=b.dataset.f;$('flt').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));list()});
+$('q').oninput=e=>{S.q=e.target.value;list()};$('out').onclick=()=>SL.signout();
+const snd=()=>{$('snd').innerHTML=SL.icon('bell',18)+(S.sound?' Sound on':' Sound off')};$('snd').onclick=()=>{S.sound=!S.sound;snd();if(S.sound)SL.beep()};snd();
+$('phc').textContent=user.role==='admin'?'All PHCs':(user.phc_name||user.phc_id);$('av').textContent=SL.init(user.name);$('un').textContent=user.name;$('ur').textContent=user.role==='admin'?'Admin':'PHC doctor';if(user.role==='admin')$('adm').classList.remove('hide');
+setInterval(()=>document.querySelectorAll('[data-wait]').forEach(e=>{e.textContent='waiting '+wait({received_at:e.dataset.wait})}),1000);setInterval(()=>{list()},30000);
+loadAll().catch(e=>SL.toast(e.message,'err'));
+</script></body></html>

@@ -1,0 +1,126 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SwasthLink | ASHA</title><link rel="icon" href="logo.svg"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#1E3A8A">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/mobile.css"></head><body>
+<div class="shell"><div class="top"><img src="logo.svg" alt=""><b>SwasthLink</b><span class="net"><span class="dot" id="ndot"></span><span id="ntxt"></span></span></div>
+<div id="demo" class="demo-ribbon hide">DEMO MODE: simulated readings are allowed. Do not use for real patients.</div>
+<main id="view"></main>
+<nav class="tabbar" id="tabs"></nav></div>
+<div id="screen"></div>
+<script src="js/i18n.js"></script><script src="js/core.js"></script><script src="triage.js"></script>
+<script>
+const $=id=>document.getElementById(id),t=SL.t,esc=SL.esc,user=SL.guard(['asha']);
+const S={tab:'home',patients:[],cases:[],queue:[],health:{},ble:{state:'idle',name:''},vit:null,filter:'all',stale:false};
+let V=null,poll=null;
+const lvLabel=l=>t(l),sym=k=>SL.danger(k);
+/* ---------- data ---------- */
+function pseudo(c){const tr=SwasthTriage.triage({spo2:c.vitals.spo2,pulse:c.vitals.pulse,temp_c:c.vitals.temp_c,danger_signs:c.symptoms,age_group:c.age_group});return{...c,level:tr.level,triage:tr,received_at:c.captured_at,_queued:true}}
+const allCases=()=>{const q=SL.queue.get().map(pseudo),ids=new Set(q.map(c=>c.case_id));return q.concat(S.cases.filter(c=>!ids.has(c.case_id)))};
+const status=c=>c._queued?'queued':c.advice?'advice':c.acked_at?'seen':'sent';
+const stChip=c=>{const s=status(c);return`<span class="pill ${s==='advice'||s==='seen'?'ROUTINE':s==='queued'?'RETAKE':'blue'}">${t('st_'+s)}</span>`};
+async function load(){try{const[p,c]=await Promise.all([SL.api('/api/patients'),SL.api('/api/cases')]);S.patients=p;S.cases=c;SL.cache.set('p',p);SL.cache.set('c',c);S.stale=false}catch(e){if(e.status===401)return;S.patients=SL.cache.get('p',[]);S.cases=SL.cache.get('c',[]);S.stale=true}render()}
+const lastOf=ref=>allCases().filter(c=>c.patient_ref===ref).sort((a,b)=>b.captured_at.localeCompare(a.captured_at))[0];
+const net=()=>{const on=navigator.onLine;$('ndot').className='dot '+(on?'on':'off');$('ntxt').textContent=t(on?'online':'offline')};
+/* ---------- shell ---------- */
+function tabs(){const T=[['home','home',t('home')],['patients','users',t('patients')],['visit','plus',t('visit')],['cases','list',t('cases')],['me','user',t('me')]];
+ $('tabs').innerHTML=T.map(([k,i,l])=>k==='visit'?`<button class="go" data-k="visit"><span>${SL.icon(i,24)}</span>${l}</button>`:`<button data-k="${k}" class="${S.tab===k?'on':''}">${SL.icon(i,22)}${l}</button>`).join('');
+ $('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>b.dataset.k==='visit'?openVisit():(S.tab=b.dataset.k,render()))}
+function render(){net();tabs();const f={home,patients,cases,me}[S.tab];$('view').innerHTML=f();bind()}
+function bind(){document.querySelectorAll('[data-act]').forEach(e=>e.onclick=()=>acts[e.dataset.act](e.dataset.v))}
+const rowCase=c=>`<button class="item" data-act="case" data-v="${esc(c.case_id)}"><span class="pill ${c.level}">${lvLabel(c.level)}</span><div class="main"><div class="t num">${esc(c.patient_ref||'-')}</div><div class="s num">${c.vitals.spo2??'-'}% | ${c.vitals.pulse??'-'} bpm | ${c.vitals.temp_c??'-'} C | ${SL.ago(c.captured_at)}</div></div>${stChip(c)}</button>`;
+/* ---------- tabs ---------- */
+function home(){const cs=allCases(),today=cs.filter(c=>new Date(c.captured_at).toDateString()===new Date().toDateString()).length,waiting=cs.filter(c=>c.level==='URGENT'&&!c.acked_at&&!c._queued),q=SL.queue.get().length;
+ const ps=waiting.filter(c=>c.prompt_108);
+ return`<div class="hero"><h2>${t('hello')}, ${esc(user.name.split(' ')[0])}</h2><p>${esc(user.phc_name||user.phc_id||'')}</p></div>
+ ${ps.map(c=>`<div class="alertbar">${SL.icon('alert',24)}<div style="flex:1"><b class="num">${esc(c.patient_ref||c.case_id)}</b><br><span class="sm">${t('prompt108')}</span></div><a class="btn sm" href="tel:108">${t('call108')}</a></div>`).join('')}
+ <div class="kp"><div class="kpi"><b class="num">${today}</b><span>${t('visits_today')}</span></div><div class="kpi ${waiting.length?'alert':''}"><b class="num">${waiting.length}</b><span>${t('urgent_open')}</span></div><div class="kpi"><b class="num">${q}</b><span>${t('pending_sync')}</span></div></div>
+ <button class="btn lg block" data-act="visit">${SL.icon('plus')} ${t('start_visit')}</button>
+ <div class="card" style="margin-top:12px">${deviceCard()}</div>
+ <h4 style="margin:18px 2px 8px">${t('recent')}</h4>${cs.slice().sort((a,b)=>b.captured_at.localeCompare(a.captured_at)).slice(0,5).map(rowCase).join('')||`<div class="empty">${SL.icon('list')}<div>${t('no_cases')}</div></div>`}`}
+function deviceCard(){const b=S.ble,on=b.state==='connected';return`<div class="dev"><div style="color:${on?'var(--ok)':'var(--muted)'}">${SL.icon('bt',26)}</div><div style="flex:1"><div class="b">${t('device')}</div><div class="sm muted">${on?esc(b.name)+' | '+t('connected'):t('disconnected')}</div></div>
+ <button class="btn sec sm" data-act="ble">${on?t('reconnect'):t('connect')}</button></div>`}
+function patients(){const q=(S.q||'').toUpperCase(),list=S.patients.filter(p=>!q||p.patient_ref.includes(q)||(p.village||'').toUpperCase().includes(q));
+ return`<div class="row" style="margin-bottom:10px"><h2 class="sp">${t('patients')}</h2><button class="btn sm" data-act="newpt">${SL.icon('plus',16)} ${t('new_patient')}</button></div>
+ <input id="q" placeholder="${t('search')}" value="${esc(S.q||'')}" style="margin-bottom:10px"><p class="xs muted" style="margin:0 0 10px">${t('codes_only')}</p>
+ ${list.map(p=>{const l=lastOf(p.patient_ref);return`<button class="item" data-act="pt" data-v="${esc(p.patient_ref)}"><span class="avatar">${p.sex==='f'?'F':p.sex==='m'?'M':'P'}</span><div class="main"><div class="t num">${esc(p.patient_ref)}</div><div class="s">${t(p.age_group)}${p.village?' | '+esc(p.village):''}</div></div>${l?`<span class="pill ${l.level}">${lvLabel(l.level)}</span>`:''}</button>`}).join('')||`<div class="empty">${SL.icon('users')}<div>${t('no_patients')}</div></div>`}`}
+function cases(){const cs=allCases().sort((a,b)=>b.captured_at.localeCompare(a.captured_at)),f=S.filter,list=cs.filter(c=>f==='all'||(f==='URGENT'?c.level==='URGENT':!c.acked_at&&(c.level==='URGENT'||c.level==='MONITOR')));
+ return`<h2 style="margin-bottom:10px">${t('cases')}</h2><div class="seg" style="margin-bottom:12px">${[['all',t('all')],['URGENT',t('URGENT')],['open',t('open')]].map(([k,l])=>`<button data-act="filter" data-v="${k}" class="${f===k?'on':''}">${l}</button>`).join('')}</div>${list.map(rowCase).join('')||`<div class="empty">${SL.icon('list')}<div>${t('no_cases')}</div></div>`}`}
+function me(){const q=SL.queue.get().length;return`<div class="card row" style="margin-bottom:12px"><span class="avatar" style="width:46px;height:46px;font-size:16px">${SL.init(user.name)}</span><div><div class="b">${esc(user.name)}</div><div class="sm muted">ASHA | ${esc(user.phc_name||user.phc_id)}</div></div></div>
+ <div class="card" style="margin-bottom:12px"><div class="b" style="margin-bottom:8px">${SL.icon('globe',18)} ${t('language')}</div><div class="seg">${[['en','English'],['hi','हिन्दी'],['kn','ಕನ್ನಡ']].map(([k,l])=>`<button data-act="lang" data-v="${k}" class="${SL.lang()===k?'on':''}">${l}</button>`).join('')}</div></div>
+ <div class="card row" style="margin-bottom:12px"><div style="flex:1"><div class="b">${t('pending_sync')}</div><div class="sm muted num">${q}</div></div><button class="btn sec sm" data-act="sync">${SL.icon('sync',16)} ${t('sync_now')}</button></div>
+ <p class="sm muted" style="margin:14px 4px">${t('disc')}</p><button class="btn sec block" data-act="out">${SL.icon('out')} ${t('sign_out')}</button><p class="xs muted" style="text-align:center;margin-top:16px">SwasthLink | VK26-IITI-HT-0235</p>`}
+/* ---------- actions ---------- */
+const acts={visit:()=>openVisit(),ble:()=>connectBle(),newpt:()=>registerSheet(()=>load()),pt:ref=>ptSheet(ref),case:id=>caseSheet(id),
+ filter:k=>{S.filter=k;render()},lang:k=>{SL.setLang(k);render();if(V)step()},sync:async()=>{const r=await SL.queue.flush();SL.toast(r.auth?(r.left?t('pending_sync')+': '+r.left:t('sent')):'Please sign in again',r.auth?'ok':'err');load()},out:()=>SL.signout()};
+async function connectBle(){try{await SL.ble.connect(onReading,(st,name)=>{S.ble={state:st,name:name||S.ble.name};render();if(V)step()})}catch(e){if(e.name!=='NotFoundError')SL.toast(e.message,'err')}}
+function onReading(j){S.vit={spo2:j.sq===0?null:j.spo2,pulse:j.sq===0?null:j.pulse,temp_c:j.temp_c??null,sq:j.sq,at:Date.now()};if(V&&V.n===1){V.manual=false;step()}}
+document.addEventListener('input',e=>{if(e.target.id==='q'){S.q=e.target.value;const p=e.target.selectionStart;render();const n=$('q');n.focus();n.setSelectionRange(p,p)}});
+/* ---------- patient + register ---------- */
+function registerSheet(done){let age='adult',sex='f';const sh=SL.sheet(`<div class="row" style="margin-bottom:6px"><h2 class="sp">${t('new_patient')}</h2><button class="btn ghost sm" id="x">${SL.icon('x',18)}</button></div><div id="rb">
+ <label class="field"><span>${t('adult')} / ${t('child')}</span><div class="seg" id="ag"><button data-v="adult" class="on">${t('adult')}</button><button data-v="child">${t('child')}</button></div></label>
+ <label class="field"><span>${t('sex')}</span><div class="seg" id="sx"><button data-v="f" class="on">${t('f')}</button><button data-v="m">${t('m')}</button><button data-v="o">${t('o')}</button></div></label>
+ <label class="field"><span>${t('village')}</span><input id="vl"></label><label class="field"><span>${t('phone_opt')}</span><input id="ph" inputmode="numeric"></label>
+ <label class="check field"><input type="checkbox" id="cn"><span style="font-weight:400;font-size:14px;margin:0">${t('consent')}</span></label><button class="btn lg block" id="go" style="margin-top:16px" disabled>${t('register')}</button></div>`);
+ const q=s=>sh.el.querySelector(s);q('#x').onclick=sh.close;q('#cn').onchange=e=>q('#go').disabled=!e.target.checked;
+ [['#ag',v=>age=v],['#sx',v=>sex=v]].forEach(([s,f])=>q(s).querySelectorAll('button').forEach(b=>b.onclick=()=>{q(s).querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on');f(b.dataset.v)}));
+ q('#go').onclick=async()=>{q('#go').disabled=true;try{const r=await SL.api('/api/patients',{body:{age_group:age,sex,village:q('#vl').value,phone:q('#ph').value||undefined,consent:true}});
+  q('#rb').innerHTML=`<div class="card" style="margin-top:8px"><div class="b">${SL.icon('check',18)} <span class="num">${esc(r.patient.patient_ref)}</span></div>${r.activation_code?`<p class="sm muted" style="margin:10px 0 0">${t('act_hint')}</p><div class="code num">${esc(r.activation_code)}</div>`:''}</div><button class="btn lg block" id="ok" style="margin-top:12px">${t('done')}</button>`;
+  q('#ok').onclick=()=>{sh.close();done(r.patient)}}catch(e){SL.toast(e.message,'err');q('#go').disabled=false}}}
+function ptSheet(ref){const p=S.patients.find(x=>x.patient_ref===ref);if(!p)return;const cs=allCases().filter(c=>c.patient_ref===ref).sort((a,b)=>a.captured_at.localeCompare(b.captured_at));let m=0;
+ const sh=SL.sheet(`<div class="row"><h2 class="sp num">${esc(ref)}</h2><button class="btn ghost sm" id="x">${SL.icon('x',18)}</button></div><p class="sm muted" style="margin:2px 0 10px">${t(p.age_group)}${p.village?' | '+esc(p.village):''}${p.has_account?' | '+t('has_acct'):''}</p>
+ <div class="card"><h4>${t('trend')}</h4><div class="tt" id="tt">${SL.METRICS.map((k,i)=>`<button data-i="${i}" class="${i?'':'on'}">${t(['spo2','pulse','temp'][i])}</button>`).join('')}</div><div id="ch"></div></div>
+ <button class="btn lg block" id="vs" style="margin-top:12px">${SL.icon('plus')} ${t('start_visit')}</button>${p.phone&&!p.has_account?`<button class="btn sec block" id="ac" style="margin-top:8px">${SL.icon('key',18)} ${t('act_new')}</button>`:''}
+ <h4 style="margin:16px 2px 8px">${t('recent')}</h4><div id="hl">${cs.slice().reverse().map(rowCase).join('')||`<div class="empty xs">${t('no_hist')}</div>`}</div>`);
+ const q=s=>sh.el.querySelector(s),draw=()=>{const M=SL.METRICS[m];SL.chart(q('#ch'),cs.map(c=>({at:c.captured_at,v:c.vitals[M.k],level:c.level})),M)};draw();q('#x').onclick=sh.close;
+ q('#tt').querySelectorAll('button').forEach(b=>b.onclick=()=>{m=+b.dataset.i;q('#tt').querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on');draw()});
+ q('#vs').onclick=()=>{sh.close();openVisit(p)};const ac=q('#ac');if(ac)ac.onclick=async()=>{try{const r=await SL.api(`/api/patients/${encodeURIComponent(ref)}/activation`,{method:'POST'});q('#ac').outerHTML=`<div class="code num">${esc(r.activation_code)}</div><p class="xs muted">${t('act_hint')}</p>`}catch(e){SL.toast(e.message,'err')}};
+ sh.el.querySelectorAll('[data-act=case]').forEach(e=>e.onclick=()=>{sh.close();caseSheet(e.dataset.v)})}
+function caseSheet(id){const c=allCases().find(x=>x.case_id===id);if(!c)return;const v=c.vitals,rs=c.triage&&c.triage.reasons||[];
+ const sh=SL.sheet(`<div class="row"><span class="pill ${c.level}">${lvLabel(c.level)}</span><span class="b num sp">${esc(c.patient_ref||'-')}</span><button class="btn ghost sm" id="x">${SL.icon('x',18)}</button></div>
+ <div class="tiles" style="margin:12px 0"><div class="tile"><b class="num">${v.spo2??'-'}</b><span>SpO2 %</span></div><div class="tile"><b class="num">${v.pulse??'-'}</b><span>${t('pulse')}</span></div><div class="tile"><b class="num">${v.temp_c??'-'}</b><span>${t('temp')}</span></div></div>
+ <div class="card"><h4>${t('why')}</h4><ul style="margin:8px 0 0;padding-left:18px">${rs.map(r=>`<li>${esc(r)}</li>`).join('')||'<li>-</li>'}</ul>${(c.symptoms||[]).length?`<div class="sm" style="margin-top:8px">${c.symptoms.map(s=>esc(sym(s))).join(', ')}</div>`:''}</div>
+ <div class="card" style="margin-top:10px"><div class="row">${stChip(c)}<span class="sm muted">${SL.dt(c.captured_at)}</span></div>${c.acked_at?`<p class="sm" style="margin:8px 0 0">${t('seen')}</p>`:''}${c.advice?`<div style="margin-top:8px;background:var(--ok-bg);border-radius:8px;padding:10px"><b class="sm">${t('advice')}</b><div>${esc(c.advice.text)}</div></div>`:''}</div>
+ ${c.level==='URGENT'&&!c.acked_at&&c.prompt_108?`<a class="btn red lg block" href="tel:108" style="margin-top:10px">${SL.icon('phone')} ${t('call108')}</a><p class="sm" style="margin:6px 2px">${t('prompt108')}</p>`:c.level==='URGENT'?`<a class="btn sec block" href="tel:108" style="margin-top:10px">${SL.icon('phone')} ${t('call108')}</a>`:''}`);sh.el.querySelector('#x').onclick=sh.close}
+/* ---------- visit flow ---------- */
+function openVisit(pt){V={n:pt?1:0,patient:pt||null,signs:new Set(),manual:false,loc:null,sent:null,result:null};S.vit=null;
+ navigator.geolocation&&navigator.geolocation.getCurrentPosition(p=>V&&(V.loc={lat:+p.coords.latitude.toFixed(5),lng:+p.coords.longitude.toFixed(5)}),()=>{},{timeout:6000});step()}
+function closeVisit(){clearInterval(poll);V=null;$('screen').innerHTML='';load()}
+function frame(body,foot){const L=['s_patient','s_vitals','s_signs','s_result'];return`<div class="screen"><div class="in"><div class="vh"><button class="btn ghost sm" id="bk">${SL.icon('x',20)}</button><h2>${t(L[Math.min(V.n,3)])}</h2><span class="xs muted num">${Math.min(V.n+1,4)}/4</span></div><div class="steps">${L.map((_,i)=>`<i class="${i<=V.n?'on':''}"></i>`).join('')}</div>${body}${foot||''}</div></div>`}
+function step(){const f=[stPatient,stVitals,stSigns,stResult][V.n];$('screen').innerHTML=frame(...f());$('bk').onclick=()=>V.n>0&&V.n<3&&!V.sent?(V.n--,step()):closeVisit();wire()}
+function stPatient(){const q=(V.q||'').toUpperCase(),list=S.patients.filter(p=>!q||p.patient_ref.includes(q));
+ return[`<input id="vq" placeholder="${t('search')}" value="${esc(V.q||'')}" style="margin-bottom:10px"><button class="btn sec block" id="np" style="margin-bottom:10px">${SL.icon('plus',18)} ${t('new_patient')}</button>
+ ${list.map(p=>{const l=lastOf(p.patient_ref);return`<button class="item" data-pick="${esc(p.patient_ref)}"><span class="avatar">${p.sex==='f'?'F':p.sex==='m'?'M':'P'}</span><div class="main"><div class="t num">${esc(p.patient_ref)}</div><div class="s">${t(p.age_group)}${p.village?' | '+esc(p.village):''}</div></div>${l?`<span class="pill ${l.level}">${lvLabel(l.level)}</span>`:''}</button>`}).join('')||`<div class="empty">${SL.icon('users')}<div>${t('no_patients')}</div></div>`}`]}
+function stVitals(){const v=S.vit,has=v&&(v.spo2!=null||v.pulse!=null||v.temp_c!=null),bad=v&&v.sq===0,on=S.ble.state==='connected';
+ const tile=(k,i,l,val)=>`<div class="tile ${val==null||val===''?'empty':''}">${SL.icon(i,22)}<b class="num">${val==null||val===''?'--':val}</b><span>${l}</span></div>`;
+ return[`<p class="sm muted" style="margin:0 0 10px">${esc(V.patient.patient_ref)} | ${t(V.patient.age_group)}</p><div class="card" style="margin-bottom:12px">${deviceCard()}</div>
+ <div class="tiles">${tile('spo2','o2','SpO2 %',v&&v.spo2)}${tile('pulse','pulse',t('pulse'),v&&v.pulse)}${tile('temp','temp',t('temp'),v&&v.temp_c)}</div>
+ <p class="sm" style="margin:12px 2px;color:${bad?'var(--urgent)':'var(--muted)'}">${bad?t('sq_bad'):has?t('sq_ok'):t('waiting')}</p>
+ ${S.health.demo?`<div class="row" style="margin-bottom:10px"><button class="btn sec sm sp" data-sim="n">Demo: normal</button><button class="btn sec sm sp" data-sim="u">Demo: unwell</button></div>`:''}
+ <button class="btn ghost sm" id="mn">${t('manual')}</button>
+ ${V.manual?`<div class="tiles" style="margin-top:8px"><label><span class="xs muted">SpO2 %</span><input id="m1" type="number" inputmode="decimal" value="${v&&v.spo2!=null?v.spo2:''}"></label><label><span class="xs muted">${t('pulse')}</span><input id="m2" type="number" inputmode="decimal" value="${v&&v.pulse!=null?v.pulse:''}"></label><label><span class="xs muted">${t('temp')}</span><input id="m3" type="number" step="0.1" inputmode="decimal" value="${v&&v.temp_c!=null?v.temp_c:''}"></label></div><p class="xs muted">${t('hint')}</p>`:''}`,
+ `<button class="btn lg block" id="nx" style="margin-top:16px" ${has||V.manual?'':'disabled'}>${t('next')}</button>`]}
+function stSigns(){return[`<p class="b" style="margin:0 0 10px">${t('signs_q')}</p><div class="signs">${Object.keys(window.SL_DANGER.en).map(k=>`<button class="sg ${V.signs.has(k)?'on':''}" data-sg="${k}">${SL.icon(k)}<span>${esc(sym(k))}</span></button>`).join('')}</div>`,`<button class="btn lg block" id="nx" style="margin-top:16px">${V.signs.size?t('check'):t('none')+', '+t('check')}</button>`]}
+function compute(){const v=S.vit||{},age=V.patient.age_group;V.vitals={spo2:v.spo2??null,pulse:v.pulse??null,temp_c:v.temp_c??null};V.result=SwasthTriage.triage({...V.vitals,danger_signs:[...V.signs],age_group:age});V.n=3}
+function stResult(){const r=V.result,s=V.sent;
+ return[`<div class="res ${r.level}"><h2>${lvLabel(r.level)}</h2><div class="sm" style="opacity:.9">${t('why')}</div><ul>${r.reasons.map(x=>`<li>${esc(x)}</li>`).join('')||'<li>-</li>'}</ul></div>
+ ${s?`<div class="card" style="margin-top:12px"><div class="track">${['queued','sent','seen','advice'].map((k,i)=>{const o=['queued','sent','seen','advice'].indexOf(s.state)>=i;return`<div class="${o?'on':''}"><i></i>${t('st_'+k)}</div>`}).join('')}</div>${s.advice?`<div style="margin-top:8px;background:var(--ok-bg);border-radius:8px;padding:10px"><b class="sm">${t('advice')}</b><div>${esc(s.advice)}</div></div>`:''}${s.prompt?`<p class="b" style="color:var(--urgent);margin:10px 0 0">${t('prompt108')}</p>`:''}</div>`:''}
+ ${r.level==='URGENT'?`<a class="btn red lg block" href="tel:108" style="margin-top:12px">${SL.icon('phone')} ${t('call108')}</a>`:''}`,
+ s?`<button class="btn lg block" id="dn" style="margin-top:12px">${t('done')}</button>`:r.level==='RETAKE'?`<button class="btn lg block" id="rt" style="margin-top:12px">${t('retake')}</button>`:`<button class="btn lg block" id="sd" style="margin-top:12px">${t('send')}</button><button class="btn sec block" id="rt" style="margin-top:8px">${t('retake')}</button>`]}
+function wire(){const g=s=>document.querySelector('#screen '+s),on=(s,f)=>{const e=g(s);if(e)e.onclick=f};
+ document.querySelectorAll('#screen [data-pick]').forEach(b=>b.onclick=()=>{V.patient=S.patients.find(p=>p.patient_ref===b.dataset.pick);V.n=1;step()});
+ const q=g('#vq');if(q)q.oninput=e=>{V.q=e.target.value;const p=e.target.selectionStart;step();const n=g('#vq');n.focus();n.setSelectionRange(p,p)};
+ on('#np',()=>registerSheet(async p=>{await load();V.patient=S.patients.find(x=>x.patient_ref===p.patient_ref)||p;V.n=1;step()}));
+ on('#mn',()=>{V.manual=!V.manual;step()});document.querySelectorAll('#screen [data-sim]').forEach(b=>b.onclick=()=>{const r=(a,z,d=0)=>+(a+Math.random()*(z-a)).toFixed(d);S.vit=b.dataset.sim==='n'?{spo2:r(96,99),pulse:r(66,88),temp_c:r(36.4,37.2,1),sq:1}:{spo2:r(87,92),pulse:r(108,126),temp_c:r(38.2,39.2,1),sq:1};step()});
+ document.querySelectorAll('#screen [data-sg]').forEach(b=>b.onclick=()=>{const k=b.dataset.sg;V.signs.has(k)?V.signs.delete(k):V.signs.add(k);b.classList.toggle('on');g('#nx').textContent=V.signs.size?t('check'):t('none')+', '+t('check')});
+ on('#nx',()=>{if(V.n===1){if(V.manual){const n=i=>{const x=g(i).value;return x===''?null:Number(x)};S.vit={spo2:n('#m1'),pulse:n('#m2'),temp_c:n('#m3'),sq:1}}V.n=2;step()}else{compute();step()}});
+ on('#rt',()=>{V.n=1;V.sent=null;step()});on('#dn',closeVisit);on('#sd',submit)}
+async function submit(){const id=user.id.slice(0,4)+'-'+Date.now().toString(36),body={case_id:id,patient_ref:V.patient.patient_ref,vitals:V.vitals,symptoms:[...V.signs],age_group:V.patient.age_group,captured_at:new Date().toISOString(),location:V.loc};
+ SL.queue.add(body);V.sent={id,state:'queued'};step();const r=await SL.queue.flush();if(r.sent.includes(id)){V.sent.state='sent';track()}else if(!r.auth)SL.toast('Session expired. Sign in again. Your case is saved on this phone.','err');if(V)step()}
+function track(){clearInterval(poll);const id=V.sent.id;poll=setInterval(async()=>{if(!V||V.sent.id!==id)return clearInterval(poll);try{const c=await SL.api('/api/cases/'+id,{quiet:true});V.sent.state=c.advice?'advice':c.acked_at?'seen':'sent';V.sent.advice=c.advice&&c.advice.text;V.sent.prompt=c.prompt_108&&!c.acked_at;step();if(c.advice)clearInterval(poll)}catch(e){}},6000)}
+/* ---------- boot ---------- */
+addEventListener('online',()=>{net();SL.queue.flush().then(load)});addEventListener('offline',net);
+setInterval(()=>{if(navigator.onLine&&!V){SL.queue.flush().then(load)}},25000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!V)load()});
+fetch('/api/health').then(r=>r.json()).then(h=>{S.health=h;$('demo').classList.toggle('hide',!h.demo)}).catch(()=>{});
+if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js');
+render();load();
+</script></body></html>

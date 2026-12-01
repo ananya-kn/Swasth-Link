@@ -1,0 +1,26 @@
+/* Shared by the ASHA app and the patient portal: phone-width shell, tab bar, tiles, list items. */
+body{background:#DDE3EC}.shell{max-width:480px;margin:0 auto;min-height:100vh;background:var(--bg);position:relative;box-shadow:0 0 40px rgba(15,27,45,.12)}
+.top{background:var(--brand);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:20}.top img{width:30px;height:30px}.top b{font:600 18px var(--head);flex:1}
+.net{font-size:12px;display:flex;align-items:center;gap:6px;color:#D6E0F7}
+#view{padding:14px 14px 96px}
+.tabbar{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding:6px 4px calc(6px + env(safe-area-inset-bottom));z-index:30}
+.tabbar button{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:600;color:var(--muted);padding:4px 0;cursor:pointer;min-height:48px}.tabbar button.on{color:var(--brand)}
+.tabbar .go{color:var(--brand)}.tabbar .go span{background:var(--brand);color:#fff;width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin-top:-22px;margin-bottom:2px;box-shadow:0 4px 12px rgba(30,58,138,.4)}
+.hero{background:linear-gradient(180deg,var(--brand) 0,#27479F 100%);color:#fff;border-radius:16px;padding:16px;margin-bottom:12px}.hero h2{color:#fff;font-size:20px}.hero p{margin:2px 0 0;color:#C9D6F5;font-size:13.5px}
+.kp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}.kp .kpi{padding:10px}.kp b{font-size:21px}
+.item{display:flex;gap:12px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px;cursor:pointer;width:100%;text-align:left}.item:hover{border-color:#B5C3E3}
+.item .main{flex:1;min-width:0}.item .t{font-weight:600}.item .s{font-size:12.5px;color:var(--muted);margin-top:2px}
+.alertbar{background:var(--urgent);color:#fff;border-radius:12px;padding:12px 14px;margin-bottom:12px;display:flex;gap:10px;align-items:center}.alertbar .btn{background:#fff;color:var(--urgent)}
+.screen{position:fixed;inset:0;background:var(--bg);z-index:50;overflow:auto}.screen .in{max-width:480px;margin:0 auto;min-height:100%;padding:0 14px 28px}
+.vh{display:flex;align-items:center;gap:8px;padding:14px 0 6px;position:sticky;top:0;background:var(--bg);z-index:5}.vh h2{flex:1}
+.steps{display:flex;gap:6px;margin:6px 0 14px}.steps i{flex:1;height:5px;border-radius:3px;background:#D5DCE8}.steps i.on{background:var(--brand)}.stl{font-size:12px;color:var(--muted);margin-bottom:10px}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.tile{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 8px;text-align:center}
+.tile svg{color:var(--muted)}.tile b{display:block;font:600 30px/1.1 var(--head);margin:6px 0 2px}.tile span{font-size:11.5px;color:var(--muted)}.tile.empty b{color:#B8C2D2}
+.signs{display:grid;grid-template-columns:1fr 1fr;gap:8px}.sg{background:#fff;border:2px solid var(--line);border-radius:12px;padding:12px 10px;display:flex;flex-direction:column;gap:8px;align-items:flex-start;text-align:left;cursor:pointer;min-height:92px}
+.sg svg{width:30px;height:30px;color:var(--ink2)}.sg span{font-size:13.5px;font-weight:600;line-height:1.25}.sg.on{border-color:var(--urgent);background:var(--urgent-bg)}.sg.on svg{color:var(--urgent)}
+.res{border-radius:16px;padding:18px;color:#fff}.res h2{color:#fff;font-size:30px}.res ul{margin:10px 0 0;padding-left:20px}.res li{margin:3px 0}
+.res.URGENT{background:var(--urgent)}.res.MONITOR{background:#B45309}.res.ROUTINE{background:var(--ok)}.res.RETAKE{background:#52627A}
+.track{display:flex;flex-direction:column;gap:0}.track div{display:flex;gap:10px;align-items:center;padding:7px 0;color:var(--muted)}.track div.on{color:var(--ink);font-weight:600}.track i{width:18px;height:18px;border-radius:50%;border:2px solid #CBD5E1;flex:none}.track div.on i{background:var(--ok);border-color:var(--ok)}
+.code{font:600 30px var(--head);letter-spacing:.18em;text-align:center;background:#fff;border:2px dashed #9DB0D8;border-radius:12px;padding:14px;margin:10px 0}
+.tt{display:flex;gap:6px;margin:8px 0}.tt button{flex:1;border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px;font-size:12.5px;font-weight:600;color:var(--ink2);cursor:pointer}.tt button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.dev{display:flex;align-items:center;gap:10px}

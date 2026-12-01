@@ -1,0 +1,32 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SwasthLink | Admin</title><link rel="icon" href="logo.svg"><link rel="stylesheet" href="css/app.css">
+<style>
+.bar{background:#fff;border-bottom:1px solid var(--line);padding:0 24px;height:58px;display:flex;align-items:center;gap:16px}.bar .lg{display:flex;align-items:center;gap:9px;font:600 18px var(--head);color:var(--brand)}.bar .lg img{width:30px}
+.wrap{max-width:1100px;margin:0 auto;padding:20px 24px 40px}.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:6px 0 18px}.tabs button{background:none;border:0;padding:11px 16px;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;font-size:14.5px}.tabs button.on{color:var(--brand);border-color:var(--brand)}
+.kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:18px}.tbl{background:#fff;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}.tbl table{margin:0}
+.badge{background:var(--urgent);color:#fff;border-radius:99px;font-size:11px;padding:1px 7px;margin-left:5px}.form{display:grid;grid-template-columns:160px 1fr auto;gap:10px;align-items:end;margin-bottom:16px}
+@media(max-width:700px){.form{grid-template-columns:1fr}.wrap{padding:16px}}
+</style></head><body>
+<header class="bar"><div class="lg"><img src="logo.svg" alt="">SwasthLink <span class="pill blue" style="margin-left:6px">Admin</span></div><div class="sp"></div><a class="btn sec sm" href="/doctor.html">Clinical dashboard</a><span class="b sm" id="un"></span><button class="btn sec sm" id="out">Sign out</button></header>
+<div class="wrap"><h1>Administration</h1><div class="tabs" id="tabs"></div><div id="body"></div></div>
+<script src="js/i18n.js"></script><script src="js/core.js"></script>
+<script>
+const $=id=>document.getElementById(id),esc=SL.esc,user=SL.guard(['admin']);let S={tab:'overview',stats:{},users:[],phcs:[],audit:[]};
+const phcName=id=>(S.phcs.find(p=>p.id===id)||{}).name||id||'-';
+async function load(){const[st,us,ph,au]=await Promise.all([SL.api('/api/stats'),SL.api('/api/users?status=all'),SL.api('/api/phcs'),SL.api('/api/audit')]);S={...S,stats:st,users:us,phcs:ph,audit:au};draw()}
+function draw(){const pend=S.users.filter(u=>u.status==='pending').length;
+ $('tabs').innerHTML=[['overview','Overview'],['approvals','Approvals'+(pend?`<span class="badge">${pend}</span>`:'')],['phcs','PHCs'],['staff','Staff'],['audit','Audit log']].map(([k,l])=>`<button data-k="${k}" class="${S.tab===k?'on':''}">${l}</button>`).join('');
+ $('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.tab=b.dataset.k;draw()});$('body').innerHTML=({overview,approvals,phcs,staff,audit})[S.tab]();bind()}
+const st=u=>`<span class="pill ${u.status==='active'?'ROUTINE':u.status==='pending'?'MONITOR':'RETAKE'}">${u.status}</span>`;
+function overview(){const s=S.stats,K=[['Cases, last 24 h',s.cases_24h],['Urgent, last 24 h',s.urgent_24h],['Urgent, no reply',s.urgent_waiting,s.urgent_waiting>0],['Avg response, 7 days',s.avg_ack_min_7d==null?'-':s.avg_ack_min_7d+' min'],['Active ASHAs',s.active_ashas],['Patients',s.patients],['Waiting for approval',s.pending_approvals]];
+ return`<div class="kp">${K.map(([l,v,a])=>`<div class="kpi ${a?'alert':''}"><b class="num">${v}</b><span>${l}</span></div>`).join('')}</div><h4 style="margin-bottom:8px">Latest activity</h4>${auditTable(S.audit.slice(0,8))}`}
+function approvals(){const p=S.users.filter(u=>u.status==='pending');return p.length?`<div class="tbl"><table><tr><th>Name</th><th>Role</th><th>PHC</th><th>Mobile</th><th>Registered</th><th></th></tr>${p.map(u=>`<tr><td class="b">${esc(u.name)}</td><td>${u.role}</td><td>${esc(phcName(u.phc_id))}</td><td class="num">${esc(u.phone)}</td><td>${SL.dt(u.created_at)}</td><td style="text-align:right"><button class="btn green sm" data-ap="${u.id}" data-v="active">Approve</button> <button class="btn sec sm" data-ap="${u.id}" data-v="rejected">Reject</button></td></tr>`).join('')}</table></div>`:`<div class="empty">${SL.icon('check')}<div>No accounts are waiting for approval.</div></div>`}
+function phcs(){return`<div class="card" style="margin-bottom:16px"><div class="form"><label class="field" style="margin:0"><span>PHC ID</span><input id="pi" placeholder="PHC-ANK" style="text-transform:uppercase"></label><label class="field" style="margin:0"><span>Name</span><input id="pn" placeholder="Anekal PHC"></label><button class="btn" id="pa">Add PHC</button></div><div class="xs muted">IDs use capital letters, digits and hyphens (3 to 20 characters).</div></div>
+ <div class="tbl"><table><tr><th>ID</th><th>Name</th><th>Doctors</th><th>ASHAs</th></tr>${S.phcs.map(p=>`<tr><td class="num b">${esc(p.id)}</td><td>${esc(p.name)}</td><td>${S.users.filter(u=>u.phc_id===p.id&&u.role==='doctor'&&u.status==='active').length}</td><td>${S.users.filter(u=>u.phc_id===p.id&&u.role==='asha'&&u.status==='active').length}</td></tr>`).join('')}</table></div>`}
+function staff(){return`<div class="tbl"><table><tr><th>Name</th><th>Role</th><th>PHC</th><th>Mobile</th><th>Status</th><th>Registered</th></tr>${S.users.map(u=>`<tr><td class="b">${esc(u.name)}</td><td>${u.role}</td><td>${esc(phcName(u.phc_id))}</td><td class="num">${esc(u.phone)}</td><td>${st(u)}</td><td>${SL.dt(u.created_at)}</td></tr>`).join('')}</table></div>`}
+const auditTable=L=>`<div class="tbl"><table><tr><th>Time</th><th>Role</th><th>Action</th><th>Target</th></tr>${L.map(a=>`<tr><td class="num">${SL.dt(a.at)}</td><td>${esc(a.role||'-')}</td><td class="b">${esc(a.action)}</td><td class="num xs">${esc(a.target||'')}</td></tr>`).join('')||'<tr><td colspan="4" class="muted">No entries</td></tr>'}</table></div>`;
+function audit(){return auditTable(S.audit)}
+function bind(){document.querySelectorAll('[data-ap]').forEach(b=>b.onclick=async()=>{try{await SL.api(`/api/users/${b.dataset.ap}/status`,{body:{status:b.dataset.v}});SL.toast(b.dataset.v==='active'?'Account approved':'Account rejected','ok');load()}catch(e){SL.toast(e.message,'err')}});
+ const a=$('pa');if(a)a.onclick=async()=>{try{await SL.api('/api/phcs',{body:{id:$('pi').value.trim().toUpperCase(),name:$('pn').value}});SL.toast('PHC added','ok');load()}catch(e){SL.toast(e.message,'err')}}}
+$('un').textContent=user.name;$('out').onclick=()=>SL.signout();load().catch(e=>SL.toast(e.message,'err'));
+</script></body></html>

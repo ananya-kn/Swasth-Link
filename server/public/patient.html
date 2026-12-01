@@ -1,0 +1,29 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SwasthLink | My health</title><link rel="icon" href="logo.svg"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#1E3A8A">
+<link rel="stylesheet" href="css/app.css"><link rel="stylesheet" href="css/mobile.css">
+<style>
+#view{padding-bottom:40px}.status{border-radius:16px;padding:18px;color:#fff;margin-bottom:12px}.status h2{color:#fff;font-size:21px;line-height:1.25}.status p{margin:6px 0 0;opacity:.92;font-size:14px}
+.status.ROUTINE{background:var(--ok)}.status.MONITOR{background:#B45309}.status.URGENT{background:var(--urgent)}.status.none{background:#52627A}
+.adv{background:var(--ok-bg);border-radius:10px;padding:10px 12px;margin-top:8px}.help{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.help div{display:flex;gap:8px;align-items:center;font-size:13px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 10px}.help svg{color:var(--urgent);width:22px;height:22px}
+</style></head><body>
+<div class="shell"><div class="top"><img src="logo.svg" alt=""><b>SwasthLink</b><span class="net"><span class="dot" id="ndot"></span><span id="ntxt"></span></span></div><main id="view"></main></div>
+<script src="js/i18n.js"></script><script src="js/core.js"></script>
+<script>
+const $=id=>document.getElementById(id),t=SL.t,esc=SL.esc,user=SL.guard(['patient']);let cases=[],m=0;
+const net=()=>{const on=navigator.onLine;$('ndot').className='dot '+(on?'on':'off');$('ntxt').textContent=t(on?'online':'offline')};
+async function load(){try{cases=await SL.api('/api/cases');SL.cache.set('pc',cases)}catch(e){if(e.status===401)return;cases=SL.cache.get('pc',[])}draw()}
+function draw(){net();const L=cases.slice().sort((a,b)=>b.captured_at.localeCompare(a.captured_at)),last=L.find(c=>c.level!=='RETAKE'),lv=last?last.level:'none',txt={ROUTINE:t('p_ok'),MONITOR:t('p_mon'),URGENT:t('p_urg'),none:t('p_none')}[lv],v=last&&last.vitals;
+ $('view').innerHTML=`<div class="row" style="margin:4px 2px 12px"><div class="sp"><h2>${t('p_hello')}</h2><div class="sm muted">${t('p_code')}: <b class="num">${esc(user.patient_ref)}</b></div></div></div>
+ <div class="status ${lv}"><h2>${txt}</h2>${last?`<p>${t('last_reading')}: ${SL.dt(last.captured_at)}</p>`:''}</div>
+ ${last?`<div class="tiles" style="margin-bottom:12px"><div class="tile"><b class="num">${v.spo2??'-'}</b><span>SpO2 %</span></div><div class="tile"><b class="num">${v.pulse??'-'}</b><span>${t('pulse')}</span></div><div class="tile"><b class="num">${v.temp_c??'-'}</b><span>${t('temp')}</span></div></div>`:''}
+ ${last&&last.advice?`<div class="card" style="margin-bottom:12px"><h4>${t('p_adv')}</h4><div class="adv">${esc(last.advice.text)}</div><div class="xs muted" style="margin-top:6px">${SL.dt(last.advice.at)}</div></div>`:''}
+ ${L.length>1?`<div class="card" style="margin-bottom:12px"><h4>${t('p_trend')}</h4><div class="tt">${SL.METRICS.map((k,i)=>`<button data-m="${i}" class="${m===i?'on':''}">${t(['spo2','pulse','temp'][i])}</button>`).join('')}</div><div id="ch"></div></div>`:''}
+ <h4 style="margin:16px 2px 8px">${t('p_hist')}</h4>${L.map(c=>`<div class="item" style="cursor:default"><span class="pill ${c.level}">${t(c.level)}</span><div class="main"><div class="t num">${c.vitals.spo2??'-'}% | ${c.vitals.pulse??'-'} | ${c.vitals.temp_c??'-'} C</div><div class="s">${SL.dt(c.captured_at)}${c.advice?' | '+t('advice'):''}</div></div></div>`).join('')||`<div class="empty">${SL.icon('list')}<div>${t('p_none')}</div></div>`}
+ <div class="card" style="margin-top:16px"><h4>${t('p_help')}</h4><div class="help">${Object.keys(window.SL_DANGER.en).map(k=>`<div>${SL.icon(k)}<span>${esc(SL.danger(k))}</span></div>`).join('')}</div><a class="btn red block" href="tel:108" style="margin-top:12px">${SL.icon('phone')} ${t('call108')}</a><p class="xs muted" style="margin:8px 0 0">${t('p_help_note')}</p></div>
+ <div class="card" style="margin-top:12px"><div class="b" style="margin-bottom:8px">${SL.icon('globe',18)} ${t('language')}</div><div class="seg">${[['en','English'],['hi','हिन्दी'],['kn','ಕನ್ನಡ']].map(([k,l])=>`<button data-l="${k}" class="${SL.lang()===k?'on':''}">${l}</button>`).join('')}</div></div>
+ <p class="sm muted" style="margin:14px 4px">${SL.icon('shield',16)} ${t('p_privacy')}</p><button class="btn sec block" id="out">${SL.icon('out')} ${t('sign_out')}</button><p class="xs muted" style="text-align:center;margin:14px 0 0">${t('disc')}</p>`;
+ const ch=()=>{const M=SL.METRICS[m],e=$('ch');if(e)SL.chart(e,L.slice().reverse().map(c=>({at:c.captured_at,v:c.vitals[M.k],level:c.level})),M)};ch();
+ document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{m=+b.dataset.m;draw()});document.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{SL.setLang(b.dataset.l);draw()});$('out').onclick=()=>SL.signout()}
+addEventListener('online',()=>{net();load()});addEventListener('offline',net);document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js');draw();load();
+</script></body></html>

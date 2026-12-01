@@ -1,0 +1,71 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SwasthLink | Sign in</title><link rel="icon" href="logo.svg"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#1E3A8A">
+<link rel="stylesheet" href="css/app.css">
+<style>
+body{min-height:100vh;display:grid;grid-template-columns:minmax(360px,5fr) 6fr}
+.brand{background:#14296B;color:#fff;padding:44px 48px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden}
+.brand:after{content:"";position:absolute;right:-120px;bottom:-120px;width:420px;height:420px;border-radius:50%;border:56px solid rgba(255,255,255,.05)}
+.logo{display:flex;align-items:center;gap:12px}.logo img{width:44px;height:44px}.logo b{font:600 24px var(--head);letter-spacing:-.02em}.logo b i{font-style:normal;color:#5EEAD4}
+.brand h1{color:#fff;font-size:34px;line-height:1.18;max-width:430px;margin:0 0 14px}.brand p{color:#C3CFEA;max-width:430px;margin:0 0 26px;font-size:16px}
+.pts{list-style:none;padding:0;margin:0;display:grid;gap:14px;max-width:430px}.pts li{display:flex;gap:12px;color:#E5EBFA;font-size:15px}.pts svg{color:#5EEAD4;margin-top:2px}
+.brand small{color:#8FA0CC}
+.formside{display:flex;align-items:center;justify-content:center;padding:28px}
+.box{width:100%;max-width:410px}
+.box h2{font-size:24px;margin-bottom:4px}.sub{color:var(--muted);margin:0 0 20px}
+.mlogo{display:none;align-items:center;gap:10px;margin-bottom:18px}.mlogo img{width:38px}.mlogo b{font:600 21px var(--head);color:var(--brand)}
+.msg{margin-top:12px;font-size:14px;min-height:20px;padding:0}.msg.err{color:#B91C1C}.msg.ok{color:#15803D}.pane{display:none}.pane.on{display:block}
+.note{font-size:12.5px;color:var(--muted);margin-top:10px}.banner{background:#FEF3D8;color:#7A4A00;border-radius:9px;padding:9px 12px;font-size:13.5px;margin-bottom:14px}
+@media(max-width:860px){body{display:block}.brand{display:none}.mlogo{display:flex}.formside{align-items:flex-start;padding:22px 18px}}
+</style></head><body>
+<aside class="brand">
+  <div class="logo"><img src="logo.svg" alt=""><b>Swasth<i>Link</i></b></div>
+  <div><h1>A doctor behind every ASHA home visit.</h1><p>Capture vitals, flag urgent cases and reach the PHC in minutes. It keeps working when the network does not.</p>
+    <ul class="pts"><li id="p1"></li><li id="p2"></li><li id="p3"></li></ul></div>
+  <small>Screening aid, not a diagnostic device. Team SwasthLink, Cambridge Institute of Technology. VK26-IITI-HT-0235</small>
+</aside>
+<main class="formside"><div class="box">
+  <div class="mlogo"><img src="logo.svg" alt=""><b>SwasthLink</b></div>
+  <div id="expired" class="banner hide">Your session ended. Please sign in again.</div>
+  <div class="seg" style="margin-bottom:18px"><button class="on" data-t="in">Sign in</button><button data-t="reg">Register</button><button data-t="act">Patient</button></div>
+
+  <div class="pane on" id="in"><h2>Welcome back</h2><p class="sub">Sign in with your mobile number.</p>
+    <label class="field"><span>Mobile number</span><input id="l_ph" inputmode="numeric" autocomplete="username" placeholder="10-digit number"></label>
+    <label class="field"><span>Password</span><input id="l_pw" type="password" autocomplete="current-password"></label>
+    <button class="btn lg block" id="l_go" style="margin-top:18px">Sign in</button><div class="msg" id="l_m"></div></div>
+
+  <div class="pane" id="reg"><h2>Create a staff account</h2><p class="sub">ASHA workers and PHC doctors. A colleague approves your account before you can sign in.</p>
+    <label class="field"><span>I am a</span><select id="r_role"><option value="asha">ASHA / health worker</option><option value="doctor">PHC doctor</option></select></label>
+    <label class="field"><span>Full name</span><input id="r_name" autocomplete="name"></label>
+    <label class="field"><span>Mobile number</span><input id="r_ph" inputmode="numeric"></label>
+    <label class="field"><span>PHC</span><select id="r_phc"></select></label>
+    <label class="field"><span>Registration or worker ID (optional)</span><input id="r_reg"></label>
+    <label class="field"><span>Password (8 or more characters)</span><input id="r_pw" type="password" autocomplete="new-password"></label>
+    <button class="btn lg block" id="r_go" style="margin-top:18px">Create account</button>
+    <p class="note">Doctors at your PHC approve ASHA accounts. The admin approves doctors.</p><div class="msg" id="r_m"></div></div>
+
+  <div class="pane" id="act"><h2>Activate your patient account</h2><p class="sub">Your ASHA gives you a patient code and a 6-digit activation code.</p>
+    <label class="field"><span>Patient code</span><input id="a_ref" placeholder="P-XXXXX" style="text-transform:uppercase" autocapitalize="characters"></label>
+    <label class="field"><span>Mobile number you gave your ASHA</span><input id="a_ph" inputmode="numeric"></label>
+    <label class="field"><span>Activation code</span><input id="a_code" inputmode="numeric" maxlength="6"></label>
+    <label class="field"><span>Choose a password (8 or more characters)</span><input id="a_pw" type="password" autocomplete="new-password"></label>
+    <button class="btn lg block" id="a_go" style="margin-top:18px">Activate</button><div class="msg" id="a_m"></div></div>
+</div></main>
+<script src="js/i18n.js"></script><script src="js/core.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+$('p1').innerHTML=SL.icon('pulse')+'<span>Objective vitals in about two minutes: oxygen, pulse and temperature.</span>';
+$('p2').innerHTML=SL.icon('shield')+'<span>Every flag shows its reasons, and a doctor always makes the call.</span>';
+$('p3').innerHTML=SL.icon('bell')+'<span>Urgent cases escalate on a timer until someone responds.</span>';
+if(new URLSearchParams(location.search).get('expired'))$('expired').classList.remove('hide');
+const api=async(p,b)=>{const r=await fetch(p,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});return{ok:r.ok,j:await r.json().catch(()=>({}))}};
+const say=(id,t,good)=>{$(id).className='msg '+(good?'ok':'err');$(id).textContent=t};
+const done=j=>{localStorage.sl_token=j.token;localStorage.sl_user=JSON.stringify(j.user);location.href=SL.HOME[j.user.role]};
+document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.seg button,.pane').forEach(x=>x.classList.remove('on'));b.classList.add('on');$(b.dataset.t).classList.add('on')});
+const busy=(b,f)=>async()=>{b.disabled=true;try{await f()}catch(e){alert('Network problem: '+e.message)}b.disabled=false};
+$('l_go').onclick=busy($('l_go'),async()=>{const r=await api('/api/auth/login',{phone:$('l_ph').value,password:$('l_pw').value});r.ok?done(r.j):say('l_m',r.j.error||'Could not sign in')});
+$('r_go').onclick=busy($('r_go'),async()=>{const r=await api('/api/auth/register',{role:$('r_role').value,name:$('r_name').value,phone:$('r_ph').value,phc_id:$('r_phc').value,reg_no:$('r_reg').value,password:$('r_pw').value});say('r_m',r.ok?r.j.message:r.j.error,r.ok)});
+$('a_go').onclick=busy($('a_go'),async()=>{const r=await api('/api/auth/patient/activate',{patient_ref:$('a_ref').value.trim(),phone:$('a_ph').value,code:$('a_code').value,password:$('a_pw').value});r.ok?done(r.j):say('a_m',r.j.error||'Could not activate')});
+for(const id of['l_pw','r_pw','a_pw'])$(id).addEventListener('keydown',e=>{if(e.key==='Enter')$(id[0]+'_go').click()});
+fetch('/api/phcs').then(r=>r.json()).then(l=>{$('r_phc').innerHTML=l.map(p=>`<option value="${SL.esc(p.id)}">${SL.esc(p.name)} (${SL.esc(p.id)})</option>`).join('')}).catch(()=>{});
+(async()=>{if(!SL.token())return;try{const r=await fetch('/api/me',{headers:{authorization:'Bearer '+SL.token()}});if(r.ok){const u=await r.json();location.replace(SL.HOME[u.role])}else localStorage.clear()}catch(e){}})();
+</script></body></html>
