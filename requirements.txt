@@ -1,4 +1,0 @@
-numpy
-numpy-stl
-matplotlib
-cadquery
