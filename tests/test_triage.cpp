@@ -3,8 +3,8 @@
 #include <cstdlib>
 #include <cmath>
 #include "../firmware/swasthlink_device/sl_triage.h"
-int main() {
-  FILE *f = fopen("/tmp/sl_vectors.csv", "r"); if (!f) return 2;
+int main(int argc, char **argv) {
+  FILE *f = fopen(argc > 1 ? argv[1] : "/tmp/sl_vectors.csv", "r"); if (!f) return 2;
   char line[256]; int bad = 0, n = 0;
   while (fgets(line, sizeof line, f)) {
     float s, p, t; unsigned d; int c, sc, lv;

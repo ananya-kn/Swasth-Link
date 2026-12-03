@@ -1,7 +1,7 @@
 // End-to-end check of accounts, roles, privacy scoping, escalation and idempotency (file database in a temp folder).
 const os = require('os'), fs = require('fs'), path = require('path'), { spawn } = require('child_process');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sl-'));
-Object.assign(process.env, { ESC_SCALE: '0.01', ESC_STEPS: '0,30,60', PORT: '8099', DATA_DIR: dir, ADMIN_PHONE: '9000000001', ADMIN_PASSWORD: 'Admin@1234', JWT_SECRET: 'test-secret' });
+Object.assign(process.env, { ESC_SCALE: '0.01', ESC_STEPS: '0,30,60', PORT: '8099', DATA_DIR: dir, ADMIN_PHONE: '9000000001', ADMIN_PASSWORD: 'Admin@1234', JWT_SECRET: 'test-secret', LEGACY_KEYS: 'on' });
 const srv = spawn('node', ['server.js'], { cwd: __dirname + '/../server', env: process.env, stdio: ['ignore', 'pipe', 'inherit'] });
 const base = 'http://localhost:8099', sleep = ms => new Promise(r => setTimeout(r, ms)), KEY = { 'x-api-key': 'doctor-demo' };
 const call = async (m, p, b, tok, extra) => { const r = await fetch(base + p, { method: m, headers: { 'content-type': 'application/json', ...(tok ? { authorization: 'Bearer ' + tok } : {}), ...(extra || {}) }, body: b ? JSON.stringify(b) : undefined }); return { s: r.status, j: await r.json().catch(() => ({})) }; };
