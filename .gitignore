@@ -4,3 +4,8 @@ node_modules/
 server/data/cases.json
 data/
 server/data/
+
+# test build outputs
+tests/sl_vectors.csv
+tests/sl_tri
+tests/sl_tri.exe

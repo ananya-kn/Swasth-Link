@@ -1,6 +1,6 @@
 // SwasthLink server, phase 1: accounts + roles + database + cases + escalation + live stream.
 // Roles: asha (registers patients, sends cases) | doctor (PHC: reviews cases, approves ASHAs) | patient (own readings) | admin (PHCs, approves doctors).
-// Run: npm install && npm start    Env: PORT, JWT_SECRET, MONGODB_URI, DATA_DIR, ADMIN_PHONE, ADMIN_PASSWORD, ESC_SCALE, ESC_STEPS, ALERT_WEBHOOK, PUBLIC_URL, LEGACY_KEYS=off
+// Run: npm install && npm start    Env: PORT, JWT_SECRET, MONGODB_URI, DATA_DIR, ADMIN_PHONE, ADMIN_PASSWORD, ESC_SCALE, ESC_STEPS, ALERT_WEBHOOK, PUBLIC_URL, LEGACY_KEYS=on (dev only)
 const express = require('express'), path = require('path'), crypto = require('crypto');
 const { triage, DANGER } = require('./public/triage.js');
 const { open } = require('./db.js');
@@ -11,7 +11,8 @@ const CODE_CHARS = 'ABCDEFGHJKMNPQRSTVWXYZ23456789';
 async function createApp(db, env = process.env) {
   const SCALE = Number(env.ESC_SCALE || 1), STEPS = (env.ESC_STEPS || '0,300,600').split(',').map(Number);
   const PUBLIC_URL = env.PUBLIC_URL || `http://localhost:${env.PORT || 8080}`;
-  const LEGACY = env.LEGACY_KEYS !== 'off', KEYS = { worker: env.WORKER_KEY || 'worker-demo', doctor: env.DOCTOR_KEY || 'doctor-demo' };
+  const LEGACY = env.LEGACY_KEYS === 'on',   // demo keys are a backdoor: off unless explicitly turned on (local dev/tests only)
+  KEYS = { worker: env.WORKER_KEY || 'worker-demo', doctor: env.DOCTOR_KEY || 'doctor-demo' };
   const SECRET = A.secret(env.JWT_SECRET);
   const loginLim = A.limiter(5, 15 * 60 * 1000), actLim = A.limiter(5, 15 * 60 * 1000);
   const timers = {}, clients = new Set(), now = () => new Date().toISOString();
@@ -24,7 +25,7 @@ async function createApp(db, env = process.env) {
     await db.insert('users', { role: 'admin', name: 'Admin', phone: A.phone(env.ADMIN_PHONE), password_hash: await A.hash(env.ADMIN_PASSWORD), phc_id: null, status: 'active', created_at: now() });
   }
 
-  // ---- who is calling: JWT (real accounts) or the legacy demo keys (device + old pages; disable with LEGACY_KEYS=off)
+  // ---- who is calling: JWT (real accounts) or the legacy demo keys (device + old pages; only when LEGACY_KEYS=on)
   async function principal(req) {
     const h = req.get('authorization') || '', tok = h.startsWith('Bearer ') ? h.slice(7) : req.query.token;
     if (tok) { const t = A.read(SECRET, tok); if (!t) return null; const u = await db.get('users', t.uid); return u && u.status === 'active' ? pub(u) : null; }

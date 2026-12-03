@@ -14,7 +14,7 @@ cd server && npm install && cd .. && node tests/smoke_server.js   # escalation c
 cd server && npm install && npm start    # http://localhost:8080
 # sign in / register:  http://localhost:8080/login.html   (roles: ASHA, doctor, patient, admin; see docs/accounts.md)
 # demo accounts:       npm run seed   (run before npm start; prints phone + password for each role)
-# old pages still work with demo keys: doctor.html (doctor-demo), worker.html (worker-demo); set LEGACY_KEYS=off when deployed
+# old pages still work with demo keys: doctor.html (doctor-demo), worker.html (worker-demo); these keys only work with LEGACY_KEYS=on (off by default)
 # demo escalation fast: ESC_SCALE=0.05 npm start   (5 min -> 15 s)
 ```
 Optional: `ALERT_WEBHOOK=https://...` posts every escalation alert as JSON (hook to Twilio/WhatsApp/Telegram).
