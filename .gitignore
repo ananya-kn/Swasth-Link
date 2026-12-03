@@ -9,3 +9,5 @@ server/data/
 tests/sl_vectors.csv
 tests/sl_tri
 tests/sl_tri.exe
+.DS_Store
+server/.env
